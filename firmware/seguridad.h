@@ -78,6 +78,27 @@ namespace Seguridad {
   // con el de los otros subprocesos en un solo mensaje.
   void estadoJson(char* destino, size_t n);
 
+  /* --- Para la pantalla LCD del firmware base -------------------------- */
+  // [INTEGRACION] Teclado:  *  = armar (o borrar si hay digitos escritos)
+  //                         <PIN> #  = desarmar y abrir cerradura
+  //                         <PIN> D  = abrir pestillo de ventana
+  //                         A B C    = ver estado de A, B o C en el LCD
+  //                         D solo   = volver al clima (pantalla por defecto)
+  // El teclado sigue siendo del modulo C; las teclas de menu se entregan
+  // aqui para que el LCD no tenga que leer el teclado por su cuenta.
+
+  char    teclaMenu();          // 'A' 'B' 'C' 'D' pendiente, o 0 (se borra al leer)
+  uint8_t digitosTecleados();   // para mostrar **** mientras se escribe el PIN
+  bool    tecladoBloqueado();   // bloqueado por intentos fallidos
+  bool    cerraduraAbierta();
+  bool    pestilloAbierto();    // con la alarma armada o sonando siempre es false
+  uint8_t segundosSalida();     // margen que queda tras armar (0 = ya vigila)
+
+  enum Aviso : uint8_t {
+    AVISO_NINGUNO, AVISO_ACEPTADO, AVISO_DENEGADO, AVISO_BLOQUEADO, AVISO_ARMADA
+  };
+  Aviso tomarAviso();           // ultimo resultado, se entrega una sola vez
+
 }  // namespace Seguridad
 
 #endif  // SEGURIDAD_H
