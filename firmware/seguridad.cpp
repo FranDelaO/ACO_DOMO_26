@@ -23,6 +23,8 @@
 #define PIN_SERVO       16   // Servo del pestillo de ventana
 #define PIN_SIRENA      17   // Buzzer
 #define PIN_LED_ESTADO   2   // LED de estado (es el LED de la placa)
+// [INTEGRACION] En la placa wokwi-esp32-devkit-v1 estos GPIO se rotulan
+// distinto: 36 = VP, 39 = VN, 16 = RX2, 17 = TX2 (no existen D36/D39/D16/D17).
 
 static const byte FILAS = 4, COLS = 4;
 static char TECLAS[FILAS][COLS] = {
@@ -31,7 +33,9 @@ static char TECLAS[FILAS][COLS] = {
   { '7', '8', '9', 'C' },
   { '*', '0', '#', 'D' }
 };
-static byte PIN_FILAS[FILAS] = { 32, 33, 25, 13 };
+// [INTEGRACION] Filas en orden inverso al original (antes 32,33,25,13) para
+// que en el diagrama los cuatro cables no se crucen. R1 = GPIO13 ... R4 = GPIO32.
+static byte PIN_FILAS[FILAS] = { 13, 25, 33, 32 };
 static byte PIN_COLS[COLS]   = { 23, 19, 18,  5 };
 
 /* ----------------------------------------------------------------------- */
@@ -50,7 +54,7 @@ static const uint8_t  MAX_INTENTOS     = 3;
 static const uint8_t  SERVO_CERRADO    = 0;
 static const uint8_t  SERVO_ABIERTO    = 90;
 
-static const char* PIN_POR_DEFECTO = "2468";
+static const char* PIN_POR_DEFECTO = "1223";   // [INTEGRACION] antes 2468
 static const char* UID_AUTORIZADO  = "A1B2C3D4";
 
 /* ----------------------------------------------------------------------- */
@@ -65,7 +69,11 @@ Seguridad::PublicarFn publicarFn = nullptr;
 char topicoEvento[64] = "casa/entrada/evento";
 char topicoEstado[64] = "casa/entrada/seguridad/estado";
 
-char pinValido[16] = "2468";
+char pinValido[16] = "1223";
+
+// [INTEGRACION] Para el LCD del firmware base
+char teclaMenuPendiente = 0;
+Seguridad::Aviso aviso  = Seguridad::AVISO_NINGUNO;
 
 // lecturas
 bool puerta     = false;   // true = abierta
@@ -127,6 +135,25 @@ void publicarEstado() {
   publicarFn(topicoEstado, carga, true);     // retenido: el dashboard lo ve al abrir
 }
 
+// [INTEGRACION] El wokwi-buzzer es pasivo: con HIGH fijo no suena, necesita
+// una frecuencia (tone). La sirena real del prototipo es activa y basta
+// HIGH/LOW. Poner SIRENA_PASIVA en 0 para el hardware real.
+// Solo actua en los cambios, para no llamar tone()/noTone() en cada vuelta.
+#define SIRENA_PASIVA  1
+static const uint16_t HZ_SIRENA = 2000;
+bool sirenaSonando = false;
+
+void sirenaSalida(bool on) {
+  if (on == sirenaSonando) return;
+  sirenaSonando = on;
+#if SIRENA_PASIVA
+  if (on) tone(PIN_SIRENA, HZ_SIRENA);
+  else    noTone(PIN_SIRENA);
+#else
+  digitalWrite(PIN_SIRENA, on ? HIGH : LOW);
+#endif
+}
+
 void aplicarSalidas() {
   digitalWrite(PIN_CERRADURA, cerradura ? HIGH : LOW);
   servoPestillo.write(pestillo ? SERVO_ABIERTO : SERVO_CERRADO);
@@ -137,14 +164,30 @@ void dispararAlarma(const char* origen, const char* detalle) {
   alarma = true;
   sirena = true;
   tSirena = millis();
+  // [INTEGRACION] Ante intrusion se cierran pestillo y cerradura de inmediato
+  // y quedan bloqueados hasta desarmar (ver asegurarAccesos()).
+  pestillo  = false;
+  cerradura = false;
+  aplicarSalidas();
   publicarEvento("INTRUSION", origen, detalle);
+  publicarEvento("ACCESO", "sistema", "pestillo y cerradura bloqueados por intrusion");
   publicarEstado();
+}
+
+// [INTEGRACION] Con la alarma armada o sonando, el pestillo y la cerradura
+// no pueden quedar abiertos, venga la orden de donde venga.
+void asegurarAccesos() {
+  if ((armada || alarma) && (pestillo || cerradura)) {
+    pestillo  = false;
+    cerradura = false;
+    aplicarSalidas();
+  }
 }
 
 void silenciar() {
   alarma = false;
   sirena = false;
-  digitalWrite(PIN_SIRENA, LOW);
+  sirenaSalida(false);
 }
 
 void abrirCerradura() {
@@ -162,6 +205,8 @@ void moverPestillo(bool abrir) {
 void armar(const char* origen) {
   armada  = true;
   tArmado = millis();
+  aviso   = Seguridad::AVISO_ARMADA;
+  asegurarAccesos();                         // [INTEGRACION] armar = cerrar todo
   publicarEvento("ACCESO", origen, "sistema armado");
   publicarEstado();
 }
@@ -245,10 +290,12 @@ void evaluarAlarma() {
 
 void registrarFallo(const char* metodo, const char* credencial) {
   intentos++;
+  aviso = Seguridad::AVISO_DENEGADO;
   publicarAcceso(metodo, credencial, "denegado");
 
   if (intentos >= MAX_INTENTOS) {
     bloqueado = true;
+    aviso     = Seguridad::AVISO_BLOQUEADO;
     tBloqueo  = millis();
     intentos  = 0;
     publicarAcceso(metodo, "---", "bloqueado por intentos fallidos");
@@ -258,6 +305,7 @@ void registrarFallo(const char* metodo, const char* credencial) {
 
 void validar(const char* metodo, const char* credencial, bool abrirPestillo) {
   if (bloqueado) {
+    aviso = Seguridad::AVISO_BLOQUEADO;
     publicarAcceso(metodo, "---", "rechazado, sistema bloqueado");
     return;
   }
@@ -273,6 +321,7 @@ void validar(const char* metodo, const char* credencial, bool abrirPestillo) {
 
   intentos = 0;
   armada   = false;
+  aviso    = Seguridad::AVISO_ACEPTADO;
   silenciar();
 
   if (abrirPestillo) moverPestillo(true);
@@ -291,10 +340,16 @@ void atenderTeclado() {
   char t = teclado.getKey();
   if (!t) return;
 
+  // [INTEGRACION] Mapa de teclas acordado para la entrega:
+  //   *  armar (con digitos escritos: borrar)   <PIN>#  desarmar y abrir
+  //   <PIN>D  pestillo de ventana               A B C  menu del LCD   D  inicio
   switch (t) {
-    case 'A':                                  // armar
-      nTecleado = 0; tecleado[0] = '\0';
-      if (!armada) armar("teclado");
+    case '*':
+      if (nTecleado > 0) {                     // habia digitos: solo borra
+        nTecleado = 0; tecleado[0] = '\0';
+      } else if (!armada) {
+        armar("teclado");
+      }
       break;
 
     case '#':                                  // confirmar PIN: desarma y abre
@@ -303,14 +358,17 @@ void atenderTeclado() {
       nTecleado = 0; tecleado[0] = '\0';
       break;
 
-    case 'B':                                  // PIN + B: pestillo de ventana
+    case 'D':                                  // PIN + D: pestillo de ventana
       tecleado[nTecleado] = '\0';
       if (nTecleado > 0) validar("pin", tecleado, true);
+      else               teclaMenuPendiente = 'D';   // D sola: bienvenida
       nTecleado = 0; tecleado[0] = '\0';
       break;
 
-    case '*':                                  // borrar
-      nTecleado = 0; tecleado[0] = '\0';
+    case 'A':
+    case 'B':
+    case 'C':                                  // pantallas de estado del LCD
+      teclaMenuPendiente = t;
       break;
 
     default:
@@ -325,14 +383,14 @@ void atenderTeclado() {
 /* --- Salidas de aviso ---------------------------------------------------- */
 
 void atenderSirena() {
-  if (!sirena) { digitalWrite(PIN_SIRENA, LOW); return; }
+  if (!sirena) { sirenaSalida(false); return; }
 
   // Patron intermitente: 500 ms encendida, 200 ms apagada.
   uint32_t ciclo = sirenaPulso ? 500 : 200;
   if (millis() - tSirena >= ciclo) {
     tSirena     = millis();
     sirenaPulso = !sirenaPulso;
-    digitalWrite(PIN_SIRENA, sirenaPulso ? HIGH : LOW);
+    sirenaSalida(sirenaPulso);
   }
 }
 
@@ -358,6 +416,8 @@ void atenderLed() {
 
 void atenderTemporizadores() {
   uint32_t ahora = millis();
+
+  asegurarAccesos();                         // [INTEGRACION]
 
   if (cerradura && (ahora - tCerradura) >= MS_CERRADURA) {
     cerradura = false;
@@ -449,17 +509,25 @@ void Seguridad::aplicarComando(const char* cargaJson) {
 
   if (doc["cerradura"].is<const char*>()) {
     bool abrir = (strcmp(doc["cerradura"].as<const char*>(), "abrir") == 0);
-    if (abrir) abrirCerradura();
-    else { cerradura = false; aplicarSalidas(); }
-    publicarAcceso("dashboard", "remoto",
-                   abrir ? "cerradura abierta" : "cerradura cerrada");
+    if (abrir && (armada || alarma)) {           // [INTEGRACION] desarmar primero
+      publicarAcceso("dashboard", "remoto", "cerradura rechazada, alarma armada");
+    } else {
+      if (abrir) abrirCerradura();
+      else { cerradura = false; aplicarSalidas(); }
+      publicarAcceso("dashboard", "remoto",
+                     abrir ? "cerradura abierta" : "cerradura cerrada");
+    }
   }
 
   if (doc["pestillo"].is<const char*>()) {
     bool abrir = (strcmp(doc["pestillo"].as<const char*>(), "abrir") == 0);
-    moverPestillo(abrir);
-    publicarAcceso("dashboard", "remoto",
-                   abrir ? "pestillo abierto" : "pestillo cerrado");
+    if (abrir && (armada || alarma)) {           // [INTEGRACION] desarmar primero
+      publicarAcceso("dashboard", "remoto", "pestillo rechazado, alarma armada");
+    } else {
+      moverPestillo(abrir);
+      publicarAcceso("dashboard", "remoto",
+                     abrir ? "pestillo abierto" : "pestillo cerrado");
+    }
   }
 
   if (doc["sirena"].is<const char*>()) {
@@ -488,6 +556,27 @@ bool Seguridad::presencia()     { return pir; }
 bool Seguridad::alarmaArmada()  { return armada; }
 bool Seguridad::enAlarma()      { return alarma; }
 bool Seguridad::puertaAbierta() { return puerta; }
+
+// [INTEGRACION] Consultas para el LCD del firmware base
+char Seguridad::teclaMenu() {
+  char t = teclaMenuPendiente;
+  teclaMenuPendiente = 0;
+  return t;
+}
+uint8_t Seguridad::digitosTecleados() { return nTecleado; }
+bool    Seguridad::tecladoBloqueado() { return bloqueado; }
+bool    Seguridad::cerraduraAbierta() { return cerradura; }
+bool    Seguridad::pestilloAbierto()  { return pestillo; }
+uint8_t Seguridad::segundosSalida() {
+  if (!armada) return 0;
+  uint32_t pasado = millis() - tArmado;
+  return (pasado >= MS_SALIDA) ? 0 : (uint8_t)((MS_SALIDA - pasado + 999) / 1000);
+}
+Seguridad::Aviso Seguridad::tomarAviso() {
+  Aviso a = aviso;
+  aviso = AVISO_NINGUNO;
+  return a;
+}
 
 void Seguridad::estadoJson(char* destino, size_t n) {
   snprintf(destino, n,
