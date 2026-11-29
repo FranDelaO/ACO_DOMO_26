@@ -18,8 +18,8 @@ $ systemctl --failed --no-pager
 
 $ ss -tulpn
 Netid State  Recv-Q Send-Q                          Local Address:Port  Peer Address:PortProcess                                                                         
-udp   UNCONN 0      0                              100.101.83.109:53         0.0.0.0:*    users:(("named",pid=829,fd=51))                                                
-udp   UNCONN 0      0                              100.101.83.109:53         0.0.0.0:*    users:(("named",pid=829,fd=50))                                                
+udp   UNCONN 0      0                              100.x.x.x:53         0.0.0.0:*    users:(("named",pid=829,fd=51))                                                
+udp   UNCONN 0      0                              100.x.x.x:53         0.0.0.0:*    users:(("named",pid=829,fd=50))                                                
 udp   UNCONN 0      0                               192.168.31.49:53         0.0.0.0:*    users:(("named",pid=829,fd=34))                                                
 udp   UNCONN 0      0                               192.168.31.49:53         0.0.0.0:*    users:(("named",pid=829,fd=35))                                                
 udp   UNCONN 0      0                                   127.0.0.1:53         0.0.0.0:*    users:(("named",pid=829,fd=28))                                                
@@ -42,11 +42,11 @@ tcp   LISTEN 0      10                              192.168.31.49:53         0.0
 tcp   LISTEN 0      10                              192.168.31.49:53         0.0.0.0:*    users:(("named",pid=829,fd=37))                                                
 tcp   LISTEN 0      10                                  127.0.0.1:53         0.0.0.0:*    users:(("named",pid=829,fd=30))                                                
 tcp   LISTEN 0      10                                  127.0.0.1:53         0.0.0.0:*    users:(("named",pid=829,fd=31))                                                
-tcp   LISTEN 0      4096                100.101.83.109%tailscale0:50091      0.0.0.0:*    users:(("tailscaled",pid=860,fd=21))                                           
+tcp   LISTEN 0      4096                100.x.x.x%tailscale0:50091      0.0.0.0:*    users:(("tailscaled",pid=860,fd=21))                                           
 tcp   LISTEN 0      4096                            127.0.0.53%lo:53         0.0.0.0:*    users:(("systemd-resolve",pid=710,fd=15))                                      
 tcp   LISTEN 0      4096                               127.0.0.54:53         0.0.0.0:*    users:(("systemd-resolve",pid=710,fd=17))                                      
-tcp   LISTEN 0      10                             100.101.83.109:53         0.0.0.0:*    users:(("named",pid=829,fd=53))                                                
-tcp   LISTEN 0      10                             100.101.83.109:53         0.0.0.0:*    users:(("named",pid=829,fd=52))                                                
+tcp   LISTEN 0      10                             100.x.x.x:53         0.0.0.0:*    users:(("named",pid=829,fd=53))                                                
+tcp   LISTEN 0      10                             100.x.x.x:53         0.0.0.0:*    users:(("named",pid=829,fd=52))                                                
 tcp   LISTEN 0      200                                 127.0.0.1:5432       0.0.0.0:*    users:(("postgres",pid=990,fd=6))                                              
 tcp   LISTEN 0      4096                                127.0.0.1:27017      0.0.0.0:*    users:(("mongod",pid=974,fd=9))                                                
 tcp   LISTEN 0      4096                                  0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=1673,fd=3),("systemd",pid=1,fd=93))                         

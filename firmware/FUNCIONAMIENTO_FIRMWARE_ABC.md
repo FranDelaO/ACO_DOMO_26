@@ -188,7 +188,7 @@ Comandos que **ya acepta** el módulo C (`Seguridad::aplicarComando`): `{"alarma
 
 ## 10. Pendiente — Parte 3: Subproceso D (Integrante 6)
 
-1. **Wi‑Fi + MQTT** en `sketch.ino`: `broker.hivemq.com:1883`, prefijo del grupo `udb-g3-9x4k` delante de cada tópico (no subir el valor real al repositorio público). El puente de Mosquitto en la VM copia `<prefijo>/casa/#` a `casa/#`.
+1. **Wi‑Fi + MQTT** en `sketch.ino`: `broker.hivemq.com:1883`, prefijo del grupo `TU_PREFIJO` delante de cada tópico (no subir el valor real al repositorio público). El puente de Mosquitto en la VM copia `<prefijo>/casa/#` a `casa/#`.
 2. Reemplazar el cuerpo de `publicarLocal()` por `if (mqtt.connected()) mqtt.publish(conPrefijo(topico), carga, retener);` y, para eventos, guardarlos en un buffer si no hay conexión.
 3. Reutilizar del sketch monolítico del Integrante 6: reconexión no bloqueante 5→60 s, LWT `casa/esp32/status` (`online`/`offline`, retenido), buffer circular de eventos y `conPrefijo()`/`sinPrefijo()`.
 4. **Recibir comandos:**

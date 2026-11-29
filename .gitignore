@@ -1,0 +1,6 @@
+config_red.h
+config.h
+*.tar.gz
+*.zip
+.vscode/
+.DS_Store
