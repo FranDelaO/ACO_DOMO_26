@@ -65,7 +65,7 @@ $ cat /etc/fstab
 $ ip -br address
 lo               UNKNOWN        127.0.0.1/8 ::1/128 
 enp0s3           UP             192.168.31.49/24 fe80::a00:27ff:fe8c:2daa/64 
-tailscale0       UNKNOWN        100.101.83.109/32 fd7a:115c:a1e0::8137:536e/128 fe80::814d:e90f:9dd1:79fe/64 
+tailscale0       UNKNOWN        100.x.x.x/32 fd7a:115c:a1e0::8137:536e/128 fe80::814d:e90f:9dd1:79fe/64 
 
 $ ip route
 default via 192.168.31.1 dev enp0s3 proto static 

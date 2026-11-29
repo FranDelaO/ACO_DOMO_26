@@ -1,6 +1,6 @@
 RESUMEN · srv-domotica · 2026-11-26 05:53
 Modo: contraseñas ocultas
-IP LAN: 192.168.31.49/24  ·  IP VPN: 100.101.83.109
+IP LAN: 192.168.31.49/24  ·  IP VPN: 100.x.x.x
 Congelamientos del kernel en este arranque: 0
 
 mosquitto        activo=active     arranque=enabled
